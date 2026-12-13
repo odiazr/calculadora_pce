@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calculadora de nota de admisión</title>
+  <title>Calculadora de nota de admisión (para Begoñita ñoñita)</title>
   <style>
     :root {
       --ink: #111;
@@ -390,7 +390,7 @@
       $("exams").replaceChildren(
         el("h3", {}, "Troncales generales"), el("table", {}, GENERALES.map(examRow)),
         el("h3", {}, "Troncal de modalidad"), el("table", {}, m.key.map(examRow)),
-        ...(opc.length ? [el("h3", {}, "Troncales de opción"), el("table", {}, opc.map(examRow))] : []));
+        ...(opc.length ? [el("h3", {}, "Troncales optativas"), el("table", {}, opc.map(examRow))] : []));
     }
 
     function renderStatus() {
@@ -402,7 +402,7 @@
         a.ok ? "" : el("ul", { class: "muted" },
           item(a.gOk, "una troncal general aprobada"),
           item(a.kOk, m.key.map(id => PCE[id].name).join(" o ") + " aprobada"),
-          item(a.oOk, "una troncal de opción aprobada")));
+          item(a.oOk, "una troncal optativa aprobada")));
     }
 
     function renderBranches() {
