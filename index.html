@@ -204,12 +204,7 @@
       padding: 4px 0 12px 24px;
     }
 
-    .detail .w {
-      margin-right: 14px;
-      white-space: nowrap;
-    }
-
-    .detail .w.used {
+    .detail .used {
       text-decoration: underline;
     }
 
@@ -234,13 +229,22 @@
       font-family: Georgia, "Times New Roman", serif;
     }
 
-    footer {
-      margin-top: 48px;
-      font-size: .85rem;
-      color: var(--muted);
+    .calc {
+      margin: 6px 0 8px;
+      max-width: 620px;
     }
 
-    footer a {
+    .calc>div {
+      margin-bottom: 6px;
+    }
+
+    .calc .wlist {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 2px 16px;
+    }
+
+    .calc a {
       color: inherit;
     }
   </style>
@@ -248,7 +252,7 @@
 
 <body>
   <main>
-    <h1>Calculadora de nota de admisión</h1>
+    <h1>Calculadora de nota de admisión (para Begoñita ñoñita)</h1>
 
     <h2>1. Comunidad</h2>
     <div class="opts" id="regions"></div>
@@ -277,15 +281,6 @@
     </div>
     <table id="results"></table>
 
-    <footer>
-      Acceso = 0,2 × NMB + 4 + 0,1 × (4 mejores PCE ≥ 5). Admisión = acceso + 2 mejores PCE ≥ 5 × ponderación del grado.
-      Fuentes: <a href="https://unedasiss.uned.es/examenes">UNEDasiss</a>,
-      <a href="https://unedasiss.uned.es/archivos_publicos/qweb_paginas/16516/modalidaddebachillerato.pdf">modalidad de
-        bachillerato</a>,
-      <a href="https://www.comunidad.madrid/educacion/solicitud-plaza-universitaria-preinscripcion">Distrito Único de
-        Madrid</a>,
-      ponderaciones 2026-27 (Centro Luis Vives). Estimación orientativa.
-    </footer>
   </main>
 
   <script src="data.js"></script>
@@ -436,13 +431,7 @@
         if (open.has(id)) {
           const used = new Set(r.used.map(e => PCE[e.id].w));
           rows.push(el("tr", { class: "detail" }, el("td", { colspan: 3 },
-            el("div", {}, acc ? fmt(acc.total) + (r.used.length ? " + " + r.used.map(e => `${fmt(e.w, 1)} × ${fmt(e.g, 1)} (${label(e.id)})`).join(" + ") : "") : "Falta la nota media."),
-            el("div", {}, "Pondera: ", Object.entries(d.w).sort((a, b) => b[1] - a[1]).map(([k, w]) =>
-              el("span", { class: "w" + (used.has(k) ? " used" : "") }, `${SUBJECTS[k].name} ${fmt(w, 1)}`))),
-            d.filo ? el("div", { class: "muted" }, "Historia: solo pondera Historia de la Filosofía.") : "",
-            d.fr ? el("div", { class: "muted" }, "Lengua extranjera adicional: solo pondera Francés.") : "",
-            d.nota ? el("div", { class: "muted" }, d.nota) : "",
-            cutoffBlock(id, r.total))));
+            detailBlock(d, r, acc, used, id))));
         }
       }
       $("results").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { class: "muted" }, "Sin resultados."))]));
@@ -452,14 +441,35 @@
     const YEARS = ["2021-22", "2022-23", "2023-24", "2024-25", "2025-26", "2026-27"];
     const chartOpen = new Set();
 
-    function cutoffBlock(id, mine) {
+    const calcOpen = new Set();
+
+    function toggle(set, id, onText, offText) {
+      return el("button", {
+        class: "link", onclick: ev => { ev.stopPropagation(); set.has(id) ? set.delete(id) : set.add(id); update(); }
+      }, set.has(id) ? onText : offText);
+    }
+
+    function detailBlock(d, r, acc, used, id) {
       const series = (typeof CUTOFFS !== "undefined" && CUTOFFS[id]) || null;
-      if (!series) return el("div", { class: "muted" }, "Notas de corte: sin datos.");
-      const isOpen = chartOpen.has(id);
-      const btn = el("button", {
-        class: "link", onclick: ev => { ev.stopPropagation(); isOpen ? chartOpen.delete(id) : chartOpen.add(id); update(); }
-      }, isOpen ? "ocultar notas de corte" : "ver notas de corte");
-      return el("div", { onclick: ev => ev.stopPropagation() }, btn, isOpen ? el("div", { class: "chart" }, chart(series, mine)) : "");
+      const links = el("div", {}, toggle(calcOpen, id, "ocultar cálculo", "ver cálculo"), " · ",
+        series ? toggle(chartOpen, id, "ocultar notas de corte", "ver notas de corte") : el("span", { class: "muted" }, "notas de corte: sin datos"));
+      const calc = calcOpen.has(id) ? el("div", { class: "calc" },
+        el("div", {}, "Acceso: ", acc ? fmt(acc.total) : "—", el("br"),
+          "Admisión: ", acc ? fmt(acc.total) + r.used.map(e => ` + ${fmt(e.w, 1)} × ${fmt(e.g, 1)} (${label(e.id)})`).join("") + " = " + fmt(r.total) : "—"),
+        el("div", {}, "Ponderaciones de este grado:",
+          el("div", { class: "wlist" }, Object.entries(d.w).sort((a, b) => b[1] - a[1]).map(([k, w]) =>
+            el("span", { class: used.has(k) ? "used" : "" }, `${SUBJECTS[k].name} ${fmt(w, 1)}`)))),
+        d.filo ? el("div", {}, "Historia: solo pondera Historia de la Filosofía.") : "",
+        d.fr ? el("div", {}, "Lengua extranjera adicional: solo pondera Francés.") : "",
+        d.nota ? el("div", {}, d.nota) : "",
+        el("div", { class: "muted" }, "Acceso = 0,2 × NMB + 4 + 0,1 × (4 mejores PCE ≥ 5).", el("br"),
+          "Admisión = acceso + 2 mejores PCE ≥ 5 × ponderación del grado.", el("br"),
+          "Fuentes: ", el("a", { href: "https://unedasiss.uned.es/examenes", target: "_blank" }, "UNEDasiss"), ", ",
+          el("a", { href: "https://unedasiss.uned.es/archivos_publicos/qweb_paginas/16516/modalidaddebachillerato.pdf", target: "_blank" }, "modalidad de bachillerato"), ", ",
+          el("a", { href: "https://www.comunidad.madrid/educacion/solicitud-plaza-universitaria-preinscripcion", target: "_blank" }, "Distrito Único de Madrid"), ", ",
+          "ponderaciones 2026-27 (Centro Luis Vives).", el("br"), "Estimación orientativa.")) : "";
+      const graph = series && chartOpen.has(id) ? el("div", { class: "chart" }, chart(series, r.total)) : "";
+      return el("div", { onclick: ev => ev.stopPropagation() }, links, calc, graph);
     }
 
     function chart(series, mine) {
