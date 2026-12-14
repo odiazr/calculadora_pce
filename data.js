@@ -61,7 +61,9 @@ const PCE = {
   DIS:  { name: "Diseño", w: "DIS" },
 };
 
-const GENERALES = ["LCL", "HE", "LE1"];
+// Materia común: basta UNA de estas (confirmado por la academia, 2026-12-14:
+// Lengua, Lengua Extranjera, Historia de España o Historia de la Filosofía).
+const GENERALES = ["LCL", "HE", "LE1", "HF"];
 
 // key: asignatura "llave" de la modalidad (apartado c); opc: troncales de opción (apartado b).
 const MODALIDADES = {

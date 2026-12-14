@@ -305,23 +305,24 @@
 
     // ---------- Modelo ----------
     const MOD = () => MODALIDADES[S.mod];
-    const visibleIds = () => [...new Set([...GENERALES, ...MOD().key, ...MOD().opc])];
+    const modIds = () => [...new Set([...GENERALES, ...MOD().key, ...MOD().opc])];
+    // Todas las PCE presentadas cuentan para acceso y ponderación, sean o no de la modalidad
     const label = id => PCE[id].lang ? `${PCE[id].name} (${id === "LE1" ? S.lang1 : S.lang2})` : PCE[id].name;
-    // Exámenes presentados (con nota válida) de la modalidad elegida
-    const exams = () => visibleIds().map(id => ({ id, g: num(S.g[id]) })).filter(e => e.g !== null && e.g >= 0 && e.g <= 10);
+    const exams = () => Object.keys(PCE).map(id => ({ id, g: num(S.g[id]) })).filter(e => e.g !== null && e.g >= 0 && e.g <= 10);
     const passedIds = () => new Set(exams().filter(e => e.g >= 5).map(e => e.id));
 
     function accreditation() {
       const m = MOD(), G = Object.fromEntries(exams().map(e => [e.id, e.g])), P = passedIds();
       const has = id => id in G;
-      // Opción 1: 3 PCE aprobadas (general + llave + opción distinta)
       const gOk = GENERALES.some(id => P.has(id));
       const kOk = m.key.some(id => P.has(id));
-      const oOk = m.key.some(k => P.has(k) && m.opc.some(o => o !== k && P.has(o))) || (!kOk && m.opc.some(o => P.has(o)));
-      if (gOk && m.key.some(k => P.has(k) && m.opc.some(o => o !== k && P.has(o)))) return { ok: true, how: "3 PCE aprobadas", gOk, kOk, oOk: true };
-      // Opción 2: media ≥ 5 en 4 PCE distintas (general + llave + opción + cuarta general/opción)
+      const oOk = m.opc.some(id => P.has(id));
+      // Opción 1: 3 PCE aprobadas distintas (común + llave + optativa)
+      for (const g of GENERALES) for (const k of m.key) for (const o of m.opc)
+        if (new Set([g, k, o]).size === 3 && P.has(g) && P.has(k) && P.has(o)) return { ok: true, how: "3 PCE aprobadas", gOk, kOk, oOk };
+      // Opción 2: media ≥ 5 en 4 PCE distintas (común + llave + optativa + cuarta común/optativa)
       for (const g of GENERALES.filter(has)) for (const k of m.key.filter(has)) for (const o of m.opc.filter(has)) {
-        if (o === k) continue;
+        if (new Set([g, k, o]).size < 3) continue;
         for (const f of [...GENERALES, ...m.opc].filter(has)) {
           if ([g, k, o].includes(f)) continue;
           if ((G[g] + G[k] + G[o] + G[f]) / 4 >= 5) return { ok: true, how: "media ≥ 5 en 4 PCE", gOk, kOk, oOk };
@@ -381,11 +382,14 @@
 
     function renderExams() {
       const m = MOD();
-      const opc = m.opc.filter(id => !m.key.includes(id));
+      const opc = m.opc.filter(id => !m.key.includes(id) && !GENERALES.includes(id));
+      const otras = Object.keys(PCE).filter(id => !modIds().includes(id));
       $("exams").replaceChildren(
-        el("h3", {}, "Troncales generales"), el("table", {}, GENERALES.map(examRow)),
+        el("h3", {}, "Materia común (basta una)"), el("table", {}, GENERALES.map(examRow)),
         el("h3", {}, "Troncal de modalidad"), el("table", {}, m.key.map(examRow)),
-        ...(opc.length ? [el("h3", {}, "Troncales optativas"), el("table", {}, opc.map(examRow))] : []));
+        ...(opc.length ? [el("h3", {}, "Troncales optativas"), el("table", {}, opc.map(examRow))] : []),
+        el("h3", {}, "Otras materias ", el("span", { class: "muted" }, "(cuentan para acceso y ponderación, no para la modalidad)")),
+        el("table", {}, otras.map(examRow)));
     }
 
     function renderStatus() {
@@ -395,7 +399,7 @@
         el("div", {}, `Modalidad: ${m.name} — `, a.ok ? el("b", {}, "acreditada") : el("span", { class: "muted" }, "no acreditada"),
           a.ok ? el("span", { class: "muted" }, ` (${a.how})`) : ""),
         a.ok ? "" : el("ul", { class: "muted" },
-          item(a.gOk, "una troncal general aprobada"),
+          item(a.gOk, "una materia común aprobada (Lengua, Lengua Extranjera, Historia de España o de la Filosofía)"),
           item(a.kOk, m.key.map(id => PCE[id].name).join(" o ") + " aprobada"),
           item(a.oOk, "una troncal optativa aprobada")));
     }
